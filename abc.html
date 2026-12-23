@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MysteryVote — Anonymous Group Voting</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        midnight: '#09090b',
+                        neonPurple: '#a855f7',
+                        electricBlue: '#3b82f6',
+                        coralPink: '#f43f5e',
+                    },
+                    animation: {
+                        'blob': 'blob 10s infinite',
+                        'float': 'float 4s ease-in-out infinite',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-8px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .glass {
+            background: rgba(24, 24, 27, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .glass-card {
+            background: rgba(39, 39, 42, 0.45);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .glass-card:hover:not(:disabled) {
+            background: rgba(63, 63, 70, 0.6);
+            border-color: rgba(168, 85, 247, 0.4);
+            transform: translateY(-2px);
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #c084fc 0%, #60a5fa 50%, #fb7185 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #9333ea 0%, #2563eb 100%);
+            box-shadow: 0 10px 25px -5px rgba(147, 51, 234, 0.4);
+            transition: all 0.2s ease;
+        }
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 15px 30px -5px rgba(147, 51, 234, 0.6);
+            filter: brightness(1.1);
+        }
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .btn-coral {
+            background: linear-gradient(135deg, #f43f5e 0%, #db2777 100%);
+            box-shadow: 0 10px 25px -5px rgba(244, 63, 94, 0.35);
+            transition: all 0.2s ease;
+        }
+        .btn-coral:hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(1.1);
+        }
+        .bar-fill {
+            transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(24, 24, 27, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(168, 85, 247, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(168, 85, 247, 0.7);
+        }
+        .fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen relative flex flex-col font-sans selection:bg-purple-500/30 selection:text-purple-200">
+
+    <!-- Animated Background Glow Blobs -->
+    <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none">
+        <div class="absolute top-[-10%] left-[-10%] w-96 h-96 bg-purple-600/25 rounded-full blur-[120px] animate-blob"></div>
+        <div class="absolute top-[30%] right-[-10%] w-96 h-96 bg-blue-600/20 rounded-full blur-[120px] animate-blob" style="animation-delay: 2s;"></div>
+        <div class="absolute bottom-[-10%] left-[25%] w-96 h-96 bg-rose-600/20 rounded-full blur-[120px] animate-blob" style="animation-delay: 4s;"></div>
+    </div>
+
+    <!-- Custom Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 z-50 bg-midnight/90 backdrop-blur-md flex flex-col items-center justify-center transition-opacity duration-300">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-500 via-blue-500 to-rose-500 animate-spin mb-4 flex items-center justify-center">
+            <div class="w-8 h-8 rounded-xl bg-midnight"></div>
+        </div>
+        <p class="text-zinc-300 font-medium tracking-wide">Connecting to MysteryVote...</p>
+    </div>
+
+    <!-- Header (Visible when inside a room) -->
+    <header id="room-header" class="hidden sticky top-0 z-30 glass border-b border-white/10 px-4 py-3">
+        <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-base sm:text-lg leading-none">Mystery<span class="gradient-text">Vote</span></h1>
+                    <div class="flex items-center gap-1.5 mt-1">
+                        <span class="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">Room:</span>
+                        <button id="copy-room-btn" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono font-bold text-purple-300 transition-colors cursor-pointer" title="Copy room code">
+                            <span id="header-room-code">-----</span>
+                            <i data-lucide="copy" class="w-3 h-3"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Past Results Button -->
+                <button id="open-history-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-zinc-200 transition-all cursor-pointer">
+                    <i data-lucide="history" class="w-4 h-4 text-coralPink"></i>
+                    <span class="hidden sm:inline">History</span>
+                    <span id="history-badge" class="px-1.5 py-0.5 rounded-full bg-coralPink/20 text-coralPink text-[10px] font-bold">0</span>
+                </button>
+                <!-- Leave Room Button -->
+                <button id="leave-room-btn" class="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 text-zinc-400 hover:text-rose-400 transition-all cursor-pointer" title="Leave Room">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-6 sm:py-10 flex flex-col justify-center">
+
+        <!-- ================= VIEW 1: LANDING / LOBBY ================= -->
+        <section id="view-lobby" class="fade-in max-w-md mx-auto w-full">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-tr from-purple-600 via-blue-500 to-rose-500 p-[2px] shadow-2xl shadow-purple-500/30 mb-4 animate-float">
+                    <div class="w-full h-full bg-zinc-950 rounded-[14px] flex items-center justify-center">
+                        <i data-lucide="masks" class="w-8 h-8 text-purple-400"></i>
+                    </div>
+                </div>
+                <h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight mb-2">
+                    Mystery<span class="gradient-text">Vote</span>
+                </h1>
+                <p class="text-zinc-400 text-sm sm:text-base max-w-xs mx-auto">
+                    Ask spicy questions anonymously. Vote in secret. Reveal the truth together.
+                </p>
+            </div>
+
+            <div class="glass rounded-3xl p-6 sm:p-8 space-y-5">
+                <!-- Display Name Input -->
+                <div>
+                    <label for="player-name-input" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Your Display Name</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input id="player-name-input" type="text" maxlength="16" placeholder="e.g., Sameer, Alex, Priya..."
+                            class="w-full bg-zinc-900/80 border border-white/10 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 rounded-xl pl-10 pr-4 py-3 text-white placeholder-zinc-500 outline-none transition-all font-medium">
+                    </div>
+                </div>
+
+                <!-- Create Room Action -->
+                <button id="create-room-btn" class="w-full btn-primary text-white font-display font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    Create New Room
+                </button>
+
+                <div class="relative flex items-center py-1">
+                    <div class="flex-grow border-t border-white/10"></div>
+                    <span class="flex-shrink mx-3 text-xs font-semibold text-zinc-500 uppercase tracking-wider">Or Join Friends</span>
+                    <div class="flex-grow border-t border-white/10"></div>
+                </div>
+
+                <!-- Join Room Form -->
+                <div class="flex gap-2">
+                    <input id="join-code-input" type="text" maxlength="6" placeholder="ROOM CODE"
+                        class="flex-1 bg-zinc-900/80 border border-white/10 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-4 py-3 text-center font-mono font-bold tracking-widest uppercase text-white placeholder-zinc-600 outline-none transition-all">
+                    <button id="join-room-btn" class="px-6 bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-white font-display font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1.5">
+                        Join
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div id="lobby-error" class="hidden text-center text-xs font-medium text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl py-2.5 px-3"></div>
+            </div>
+
+            <div class="mt-6 flex items-center justify-center gap-6 text-xs text-zinc-500">
+                <span class="flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i> 100% Anonymous</span>
+                <span class="flex items-center gap-1.5"><i data-lucide="users" class="w-3.5 h-3.5 text-blue-400"></i> Best for 4–6 friends</span>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 2: PHASE 1 - SUBMIT QUESTIONS ================= -->
+        <section id="view-submit" class="hidden fade-in space-y-6">
+            <!-- Top Row: Players List + Hat Counter -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Players in Room -->
+                <div class="md:col-span-2 glass rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                            <i data-lucide="users" class="w-4 h-4 text-electricBlue"></i>
+                            Friends in Room
+                        </h2>
+                        <span id="player-count-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                            1 joined
+                        </span>
+                    </div>
+                    <div id="players-list-submit" class="flex flex-wrap gap-2">
+                        <!-- Player pills injected here -->
+                    </div>
+                </div>
+
+                <!-- Anonymous Hat Counter -->
+                <div class="glass rounded-2xl p-5 flex flex-col items-center justify-center text-center relative overflow-hidden">
+                    <div class="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-transparent pointer-events-none"></div>
+                    <div class="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center mb-2 text-purple-300">
+                        <i data-lucide="help-circle" class="w-5 h-5"></i>
+                    </div>
+                    <div class="font-display text-3xl font-extrabold text-white" id="hat-count">0</div>
+                    <p class="text-xs text-zinc-400 font-medium mt-0.5" id="hat-label">questions in the hat!</p>
+                </div>
+            </div>
+
+            <!-- Question Submission Card -->
+            <div class="glass rounded-3xl p-6 sm:p-8">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[11px] font-bold uppercase tracking-wider">Phase 1</span>
+                    <span class="text-xs text-zinc-400 flex items-center gap-1"><i data-lucide="eye-off" class="w-3.5 h-3.5"></i> Author is NEVER saved</span>
+                </div>
+                <h2 class="font-display text-2xl sm:text-3xl font-bold mb-2">Drop a mystery question</h2>
+                <p class="text-zinc-400 text-sm mb-5">Type anything funny, spicy, or wholesome. Nobody will ever know you asked it.</p>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input id="question-input" type="text" maxlength="140" placeholder="e.g., Who is the funniest in the group?"
+                        class="flex-1 bg-zinc-900/90 border border-white/10 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 rounded-xl px-4 py-3.5 text-white placeholder-zinc-500 outline-none transition-all">
+                    <button id="submit-question-btn" class="btn-primary text-white font-display font-bold px-6 py-3.5 rounded-xl flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        Throw in Hat
+                    </button>
+                </div>
+
+                <!-- Quick Idea Chips -->
+                <div class="mt-4">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">Quick ideas (tap to fill):</p>
+                    <div class="flex flex-wrap gap-2" id="idea-chips">
+                        <button class="idea-chip text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-zinc-300 transition-colors cursor-pointer">Who is most likely to forget their phone?</button>
+                        <button class="idea-chip text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-zinc-300 transition-colors cursor-pointer">Who has the best music taste?</button>
+                        <button class="idea-chip text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-zinc-300 transition-colors cursor-pointer">Who is always late to plans?</button>
+                        <button class="idea-chip text-xs px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-zinc-300 transition-colors cursor-pointer">Who would survive a zombie apocalypse?</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Start Voting Trigger -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 glass rounded-2xl p-5 border border-purple-500/20">
+                <div class="text-center sm:text-left">
+                    <h3 class="font-display font-bold text-white">Ready to vote?</h3>
+                    <p class="text-xs text-zinc-400">Randomly pulls 1 question from the hat and starts anonymous voting.</p>
+                </div>
+                <button id="start-voting-btn" disabled class="w-full sm:w-auto btn-coral disabled:opacity-40 disabled:cursor-not-allowed text-white font-display font-bold px-7 py-3.5 rounded-xl flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer">
+                    <i data-lucide="shuffle" class="w-5 h-5"></i>
+                    Pick Random Question & Vote
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 3: PHASE 2 - ANONYMOUS VOTING ================= -->
+        <section id="view-vote" class="hidden fade-in space-y-6">
+            <!-- Question Banner -->
+            <div class="glass rounded-3xl p-7 sm:p-10 text-center relative overflow-hidden border border-purple-500/30">
+                <div class="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-1 bg-gradient-to-r from-transparent via-purple-500 to-transparent"></div>
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/20 border border-purple-500/30 text-purple-300 text-xs font-bold uppercase tracking-wider mb-4">
+                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                    Anonymous Question
+                </div>
+                <h2 id="active-question-text" class="font-display text-2xl sm:text-4xl font-extrabold text-white leading-tight max-w-2xl mx-auto">
+                    Loading question...
+                </h2>
+                <p class="text-xs text-zinc-400 mt-4 flex items-center justify-center gap-1.5">
+                    <i data-lucide="shield" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    Your vote is completely secret. Nobody can see who you picked.
+                </p>
+            </div>
+
+            <!-- Voting Progress Bar -->
+            <div class="glass rounded-2xl p-4 sm:p-5">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-semibold mb-2">
+                    <span class="text-zinc-300 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="vote-progress-text">0 out of 0 friends have voted...</span>
+                    </span>
+                    <span id="vote-progress-percent" class="text-purple-300 font-mono">0%</span>
+                </div>
+                <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+                    <div id="vote-progress-bar" class="h-full bg-gradient-to-r from-purple-500 via-blue-500 to-coralPink rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Ballot Cards Grid -->
+            <div id="voting-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                <!-- Member voting cards injected here -->
+            </div>
+
+            <!-- Post-vote waiting banner -->
+            <div id="voted-status-banner" class="hidden glass rounded-2xl p-4 border border-emerald-500/30 bg-emerald-500/10 text-center">
+                <p class="text-emerald-300 font-semibold text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    Your anonymous vote is locked in! Waiting for others...
+                </p>
+            </div>
+
+            <!-- Early Reveal Button -->
+            <div class="flex justify-center pt-2">
+                <button id="reveal-results-btn" class="px-6 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-300 hover:text-white text-sm font-semibold transition-all flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4 text-coralPink"></i>
+                    Reveal Results Now
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 4: PHASE 3 - RESULTS REVEAL ================= -->
+        <section id="view-results" class="hidden fade-in space-y-6">
+            <!-- Winner Spotlight -->
+            <div class="glass rounded-3xl p-7 sm:p-10 text-center relative overflow-hidden border border-coralPink/30">
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-coralPink/20 border border-coralPink/30 text-rose-300 text-xs font-bold uppercase tracking-wider mb-3">
+                    <i data-lucide="trophy" class="w-3.5 h-3.5"></i>
+                    Results Revealed
+                </div>
+                <p id="results-question-text" class="text-zinc-300 text-sm sm:text-base font-medium max-w-xl mx-auto mb-4 italic">
+                    "..."
+                </p>
+                <div class="flex flex-col items-center">
+                    <span class="text-xs uppercase tracking-widest text-zinc-400 font-bold mb-1" id="winner-label">Winner</span>
+                    <h2 id="winner-names" class="font-display text-3xl sm:text-5xl font-extrabold gradient-text tracking-tight">
+                        —
+                    </h2>
+                    <span id="winner-votes-pill" class="mt-3 px-4 py-1 rounded-full bg-white/10 border border-white/10 text-sm font-bold text-white">
+                        0 votes
+                    </span>
+                </div>
+            </div>
+
+            <!-- Animated Bar Chart -->
+            <div class="glass rounded-3xl p-6 sm:p-8 space-y-4">
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="font-display font-bold text-lg flex items-center gap-2">
+                        <i data-lucide="bar-chart-2" class="w-5 h-5 text-electricBlue"></i>
+                        Full Breakdown
+                    </h3>
+                    <span id="total-votes-label" class="text-xs font-semibold text-zinc-400">0 total votes</span>
+                </div>
+                <div id="results-bars-container" class="space-y-4">
+                    <!-- Result bars injected here -->
+                </div>
+            </div>
+
+            <!-- Next Round Controls -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button id="next-round-btn" class="btn-primary text-white font-display font-bold py-4 rounded-2xl flex items-center justify-center gap-2 cursor-pointer">
+                    <i data-lucide="shuffle" class="w-5 h-5"></i>
+                    <span>Next Random Question (<span id="remaining-q-count">0</span> left)</span>
+                </button>
+                <button id="back-to-submit-btn" class="glass-card text-white font-display font-bold py-4 rounded-2xl flex items-center justify-center gap-2 cursor-pointer">
+                    <i data-lucide="plus-circle" class="w-5 h-5 text-purple-400"></i>
+                    Add More Questions
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================= PAST RESULTS HISTORY DRAWER ================= -->
+    <div id="history-drawer-backdrop" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity"></div>
+    <aside id="history-drawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-sm glass border-l border-white/10 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="p-5 border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i data-lucide="history" class="w-5 h-5 text-coralPink"></i>
+                <h2 class="font-display font-bold text-lg">Past Results</h2>
+            </div>
+            <button id="close-history-btn" class="p-2 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        <div id="history-list" class="flex-1 overflow-y-auto p-5 space-y-3">
+            <!-- History items injected here -->
+        </div>
+    </aside>
+
+    <!-- ================= FIREBASE MULTIPLAYER LOGIC ================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, arrayUnion, increment, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Environment globals
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'mysteryvote-default';
+        const firebaseConfig = JSON.parse(__firebase_config);
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // App State
+        let currentUser = null;
+        let currentRoomCode = null;
+        let currentRoomData = null;
+        let unsubscribeRoom = null;
+        let lastPhase = null;
+        let lastRoundId = null;
+
+        // DOM Elements
+        const views = {
+            lobby: document.getElementById('view-lobby'),
+            submit: document.getElementById('view-submit'),
+            vote: document.getElementById('view-vote'),
+            results: document.getElementById('view-results')
+        };
+
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const roomHeader = document.getElementById('room-header');
+
+        // Helper: Show Toast
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-zinc-900/95 border-purple-500/40 text-purple-200',
+                success: 'bg-zinc-900/95 border-emerald-500/40 text-emerald-300',
+                error: 'bg-zinc-900/95 border-rose-500/40 text-rose-300'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border glass shadow-xl text-sm font-medium flex items-center gap-2 fade-in ${colors[type]}`;
+            toast.innerText = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        }
+
+        // Helper: Switch View
+        function showView(viewName) {
+            Object.keys(views).forEach(k => {
+                if (k === viewName) {
+                    views[k].classList.remove('hidden');
+                } else {
+                    views[k].classList.add('hidden');
+                }
+            });
+            if (viewName === 'lobby') {
+                roomHeader.classList.add('hidden');
+            } else {
+                roomHeader.classList.remove('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        // Helper: Generate 5-char Room Code (easy to read)
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 5; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        // Helper: Get Firestore Room Ref (Strict Path Rule 1)
+        function getRoomRef(code) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+        }
+
+        // Helper: Copy Room Code
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Room code ${text} copied!`, 'success');
+            } catch (e) {
+                showToast('Could not copy code', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Helper: Celebrate Winner
+        function fireConfetti() {
+            if (typeof confetti !== 'function') return;
+            confetti({
+                particleCount: 80,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#a855f7', '#3b82f6', '#f43f5e', '#fbbf24']
+            });
+        }
+
+        // Authentication First (Rule 3)
+        async function initAuth() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+            } catch (err) {
+                console.error('Auth error:', err);
+                showToast('Authentication failed. Please refresh.', 'error');
+            } finally {
+                loadingOverlay.classList.add('opacity-0');
+                setTimeout(() => loadingOverlay.classList.add('hidden'), 300);
+                lucide.createIcons();
+            }
+        }
+
+        // Create a New Room
+        async function createRoom() {
+            if (!currentUser) return;
+            const nameInput = document.getElementById('player-name-input');
+            const name = nameInput.value.trim();
+            const errBox = document.getElementById('lobby-error');
+
+            if (!name) {
+                errBox.innerText = 'Please enter your display name first!';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            errBox.classList.add('hidden');
+
+            const code = generateRoomCode();
+            const roomRef = getRoomRef(code);
+
+            try {
+                await setDoc(roomRef, {
+                    code,
+                    createdAt: Date.now(),
+                    phase: 'submit',
+                    roundId: 0,
+                    players: {
+                        [currentUser.uid]: {
+                            name: name,
+                            joinedAt: Date.now()
+                        }
+                    },
+                    // Anonymous pool of questions (NO author ID or name ever stored!)
+                    questions: [],
+                    activeQuestion: null,
+                    // Anonymous tallies { [targetUid]: count }
+                    tallies: {},
+                    // Track only THAT a user voted (never who they voted for!)
+                    voters: [],
+                    history: []
+                });
+
+                subscribeToRoom(code);
+                showToast(`Room ${code} created! Share it with friends.`, 'success');
+            } catch (err) {
+                console.error(err);
+                errBox.innerText = 'Failed to create room. Try again.';
+                errBox.classList.remove('hidden');
+            }
+        }
+
+        // Join an Existing Room
+        async function joinRoom() {
+            if (!currentUser) return;
+            const name = document.getElementById('player-name-input').value.trim();
+            const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+            const errBox = document.getElementById('lobby-error');
+
+            if (!name) {
+                errBox.innerText = 'Please enter your display name first!';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            if (!code || code.length < 4) {
+                errBox.innerText = 'Enter a valid room code!';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            errBox.classList.add('hidden');
+
+            const roomRef = getRoomRef(code);
+            try {
+                const snap = await getDoc(roomRef);
+                if (!snap.exists()) {
+                    errBox.innerText = `Room "${code}" not found! Check the code.`;
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+
+                await updateDoc(roomRef, {
+                    [`players.${currentUser.uid}`]: {
+                        name: name,
+                        joinedAt: Date.now()
+                    }
+                });
+
+                subscribeToRoom(code);
+                showToast(`Joined room ${code}!`, 'success');
+            } catch (err) {
+                console.error(err);
+                errBox.innerText = 'Error joining room. Please try again.';
+                errBox.classList.remove('hidden');
+            }
+        }
+
+        // Subscribe to Room Updates
+        function subscribeToRoom(code) {
+            if (unsubscribeRoom) unsubscribeRoom();
+            currentRoomCode = code;
+            document.getElementById('header-room-code').innerText = code;
+
+            const roomRef = getRoomRef(code);
+            unsubscribeRoom = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) {
+                    showToast('Room no longer exists.', 'error');
+                    leaveRoom();
+                    return;
+                }
+                currentRoomData = snap.data();
+                renderRoomState(currentRoomData);
+            }, (error) => {
+                console.error('Snapshot error:', error);
+                showToast('Lost connection to room.', 'error');
+            });
+        }
+
+        // Leave Room
+        function leaveRoom() {
+            if (unsubscribeRoom) {
+                unsubscribeRoom();
+                unsubscribeRoom = null;
+            }
+            currentRoomCode = null;
+            currentRoomData = null;
+            lastPhase = null;
+            showView('lobby');
+        }
+
+        // Render Room UI Based on Live State
+        function renderRoomState(data) {
+            const playersMap = data.players || {};
+            const playerEntries = Object.entries(playersMap).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
+            const playerCount = playerEntries.length;
+            const questions = data.questions || [];
+            const history = data.history || [];
+
+            // Update History Badge
+            document.getElementById('history-badge').innerText = history.length;
+            renderHistoryList(history);
+
+            // Handle Phase View Transitions
+            if (data.phase === 'submit') {
+                showView('submit');
+                document.getElementById('player-count-badge').innerText = `${playerCount} friend${playerCount === 1 ? '' : 's'} joined`;
+
+                // Render player pills
+                const listEl = document.getElementById('players-list-submit');
+                listEl.innerHTML = playerEntries.map(([uid, p]) => {
+                    const isMe = uid === currentUser?.uid;
+                    return `
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border ${isMe ? 'bg-purple-500/20 border-purple-500/40 text-purple-200' : 'bg-white/5 border-white/10 text-zinc-200'}">
+                            <span class="w-2 h-2 rounded-full ${isMe ? 'bg-purple-400' : 'bg-emerald-400'}"></span>
+                            ${escapeHtml(p.name)}${isMe ? ' (you)' : ''}
+                        </span>
+                    `;
+                }).join('');
+
+                // Hat counter
+                document.getElementById('hat-count').innerText = questions.length;
+                document.getElementById('hat-label').innerText = questions.length === 1 ? 'question in the hat!' : 'questions in the hat!';
+
+                // Enable/disable Start Voting button
+                document.getElementById('start-voting-btn').disabled = questions.length === 0;
+            }
+
+            else if (data.phase === 'vote') {
+                showView('vote');
+                document.getElementById('active-question-text').innerText = data.activeQuestion || 'Mystery Question';
+
+                const voters = data.voters || [];
+                const votedCount = voters.length;
+                const hasVoted = currentUser && voters.includes(currentUser.uid);
+                const pct = playerCount > 0 ? Math.min(100, Math.round((votedCount / playerCount) * 100)) : 0;
+
+                document.getElementById('vote-progress-text').innerText = `${votedCount} out of ${playerCount} friend${playerCount === 1 ? '' : 's'} have voted...`;
+                document.getElementById('vote-progress-percent').innerText = `${pct}%`;
+                document.getElementById('vote-progress-bar').style.width = `${pct}%`;
+
+                // Render Voting Cards
+                const grid = document.getElementById('voting-grid');
+                grid.innerHTML = playerEntries.map(([uid, p]) => {
+                    const initial = p.name.charAt(0).toUpperCase();
+                    return `
+                        <button data-vote-uid="${uid}" ${hasVoted ? 'disabled' : ''}
+                            class="vote-card glass-card rounded-2xl p-5 flex flex-col items-center justify-center text-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-500/30 to-blue-500/30 border border-white/15 flex items-center justify-center font-display text-xl font-extrabold text-white">
+                                ${escapeHtml(initial)}
+                            </div>
+                            <span class="font-display font-bold text-base text-white truncate max-w-full">${escapeHtml(p.name)}</span>
+                            <span class="text-[11px] font-semibold uppercase tracking-wider ${hasVoted ? 'text-zinc-500' : 'text-purple-300'}">
+                                ${hasVoted ? 'Vote Locked' : 'Tap to Vote'}
+                            </span>
+                        </button>
+                    `;
+                }).join('');
+
+                // Attach vote listeners
+                if (!hasVoted) {
+                    grid.querySelectorAll('.vote-card').forEach(btn => {
+                        btn.addEventListener('click', () => castAnonymousVote(btn.dataset.voteUid));
+                    });
+                }
+
+                // Waiting Banner
+                const banner = document.getElementById('voted-status-banner');
+                if (hasVoted) banner.classList.remove('hidden');
+                else banner.classList.add('hidden');
+            }
+
+            else if (data.phase === 'results') {
+                showView('results');
+                document.getElementById('results-question-text').innerText = `"${data.activeQuestion || ''}"`;
+                document.getElementById('remaining-q-count').innerText = questions.length;
+
+                const tallies = data.tallies || {};
+                const results = playerEntries.map(([uid, p]) => ({
+                    uid,
+                    name: p.name,
+                    votes: tallies[uid] || 0
+                })).sort((a, b) => b.votes - a.votes);
+
+                const totalVotes = results.reduce((sum, r) => sum + r.votes, 0);
+                const maxVotes = results.length > 0 ? results[0].votes : 0;
+                const winners = maxVotes > 0 ? results.filter(r => r.votes === maxVotes) : [];
+
+                document.getElementById('total-votes-label').innerText = `${totalVotes} total vote${totalVotes === 1 ? '' : 's'}`;
+
+                if (winners.length === 0) {
+                    document.getElementById('winner-label').innerText = 'No Votes Cast';
+                    document.getElementById('winner-names').innerText = 'Mystery Unsolved!';
+                    document.getElementById('winner-votes-pill').innerText = '0 votes';
+                } else {
+                    document.getElementById('winner-label').innerText = winners.length > 1 ? "It's a Tie!" : 'Top Winner';
+                    document.getElementById('winner-names').innerText = winners.map(w => w.name).join(' & ');
+                    document.getElementById('winner-votes-pill').innerText = `${maxVotes} vote${maxVotes === 1 ? '' : 's'} (${totalVotes > 0 ? Math.round((maxVotes / totalVotes) * 100) : 0}%)`;
+                }
+
+                // Render animated bar chart
+                const barsContainer = document.getElementById('results-bars-container');
+                barsContainer.innerHTML = results.map((r, idx) => {
+                    const pct = totalVotes > 0 ? Math.round((r.votes / totalVotes) * 100) : 0;
+                    const isWinner = maxVotes > 0 && r.votes === maxVotes;
+                    const barColor = isWinner
+                        ? 'bg-gradient-to-r from-purple-500 via-coralPink to-amber-400'
+                        : 'bg-gradient-to-r from-blue-500/70 to-indigo-500/70';
+
+                    return `
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-sm font-semibold">
+                                <span class="flex items-center gap-2 ${isWinner ? 'text-white' : 'text-zinc-300'}">
+                                    ${isWinner ? '<i data-lucide="crown" class="w-4 h-4 text-amber-400"></i>' : ''}
+                                    ${escapeHtml(r.name)}
+                                </span>
+                                <span class="font-mono text-xs ${isWinner ? 'text-amber-300 font-bold' : 'text-zinc-400'}">
+                                    ${r.votes} vote${r.votes === 1 ? '' : 's'} · ${pct}%
+                                </span>
+                            </div>
+                            <div class="w-full h-3.5 bg-zinc-800/80 rounded-full overflow-hidden">
+                                <div class="bar-fill h-full rounded-full ${barColor}" style="width: 0%" data-target-width="${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                // Trigger bar fill animation
+                requestAnimationFrame(() => {
+                    setTimeout(() => {
+                        barsContainer.querySelectorAll('.bar-fill').forEach(bar => {
+                            bar.style.width = bar.dataset.targetWidth;
+                        });
+                    }, 50);
+                });
+
+                // Fire confetti once per round reveal
+                if (lastPhase !== 'results' || lastRoundId !== data.roundId) {
+                    if (winners.length > 0) fireConfetti();
+                }
+
+                // Disable Next Random Question if hat is empty
+                document.getElementById('next-round-btn').disabled = questions.length === 0;
+            }
+
+            lastPhase = data.phase;
+            lastRoundId = data.roundId;
+            lucide.createIcons();
+        }
+
+        // Phase 1 Action: Submit Anonymous Question
+        async function submitQuestion() {
+            if (!currentRoomCode || !currentUser) return;
+            const input = document.getElementById('question-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = '';
+            try {
+                // Only store the raw text string—never any user ID or name!
+                await updateDoc(getRoomRef(currentRoomCode), {
+                    questions: arrayUnion(text)
+                });
+                showToast('Question dropped into the hat anonymously!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Could not submit question.', 'error');
+            }
+        }
+
+        // Pick Random Question & Start Voting
+        async function startRandomRound() {
+            if (!currentRoomCode || !currentRoomData) return;
+            const pool = [...(currentRoomData.questions || [])];
+            if (pool.length === 0) {
+                showToast('Add at least 1 question first!', 'error');
+                return;
+            }
+
+            const randomIdx = Math.floor(Math.random() * pool.length);
+            const selectedQuestion = pool.splice(randomIdx, 1)[0];
+
+            try {
+                await updateDoc(getRoomRef(currentRoomCode), {
+                    phase: 'vote',
+                    roundId: Date.now(),
+                    questions: pool,
+                    activeQuestion: selectedQuestion,
+                    tallies: {},
+                    voters: []
+                });
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to start voting round.', 'error');
+            }
+        }
+
+        // Phase 2 Action: Cast Anonymous Vote
+        async function castAnonymousVote(targetUid) {
+            if (!currentRoomCode || !currentUser || !currentRoomData) return;
+            const voters = currentRoomData.voters || [];
+            if (voters.includes(currentUser.uid)) return;
+
+            try {
+                const roomRef = getRoomRef(currentRoomCode);
+                // Atomically increment target's anonymous count & record only that current user voted
+                await updateDoc(roomRef, {
+                    [`tallies.${targetUid}`]: increment(1),
+                    voters: arrayUnion(currentUser.uid)
+                });
+
+                // Check if everyone has now voted -> auto-reveal results
+                const totalPlayers = Object.keys(currentRoomData.players || {}).length;
+                if (voters.length + 1 >= totalPlayers) {
+                    setTimeout(() => revealResults(), 600);
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to cast vote. Try again.', 'error');
+            }
+        }
+
+        // Phase 3 Action: Reveal Results & Save to History
+        async function revealResults() {
+            if (!currentRoomCode || !currentRoomData || currentRoomData.phase === 'results') return;
+            const players = currentRoomData.players || {};
+            const tallies = currentRoomData.tallies || {};
+
+            let maxVotes = 0;
+            Object.values(tallies).forEach(v => { if (v > maxVotes) maxVotes = v; });
+
+            const winners = [];
+            if (maxVotes > 0) {
+                Object.entries(tallies).forEach(([uid, v]) => {
+                    if (v === maxVotes && players[uid]) {
+                        winners.push(players[uid].name);
+                    }
+                });
+            }
+
+            const totalVotes = Object.values(tallies).reduce((s, v) => s + v, 0);
+
+            const historyEntry = {
+                question: currentRoomData.activeQuestion,
+                winners: winners.length > 0 ? winners : ['No votes'],
+                maxVotes,
+                totalVotes,
+                timestamp: Date.now()
+            };
+
+            try {
+                await updateDoc(getRoomRef(currentRoomCode), {
+                    phase: 'results',
+                    history: arrayUnion(historyEntry)
+                });
+            } catch (err) {
+                console.error(err);
+                showToast('Could not reveal results.', 'error');
+            }
+        }
+
+        // Return to Question Submission Phase
+        async function backToSubmit() {
+            if (!currentRoomCode) return;
+            try {
+                await updateDoc(getRoomRef(currentRoomCode), {
+                    phase: 'submit',
+                    activeQuestion: null,
+                    tallies: {},
+                    voters: []
+                });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        // Render Past Results History Drawer
+        function renderHistoryList(history) {
+            const list = document.getElementById('history-list');
+            if (!history || history.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-12 text-zinc-500">
+                        <i data-lucide="inbox" class="w-10 h-10 mx-auto mb-2 opacity-40"></i>
+                        <p class="text-sm font-medium">No past rounds yet.</p>
+                        <p class="text-xs mt-1">Completed votes will appear here!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            // Show newest first
+            const sorted = [...history].reverse();
+            list.innerHTML = sorted.map(item => `
+                <div class="glass-card rounded-2xl p-4 space-y-2">
+                    <p class="text-sm font-semibold text-white leading-snug">"${escapeHtml(item.question)}"</p>
+                    <div class="flex items-center justify-between pt-1">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                            <i data-lucide="trophy" class="w-3.5 h-3.5"></i>
+                            ${escapeHtml(item.winners.join(' & '))}
+                        </span>
+                        <span class="text-[11px] font-mono text-zinc-400">
+                            ${item.maxVotes}/${item.totalVotes} votes
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // XSS Helper
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // History Drawer Toggle
+        const drawer = document.getElementById('history-drawer');
+        const backdrop = document.getElementById('history-drawer-backdrop');
+        function toggleDrawer(open) {
+            if (open) {
+                backdrop.classList.remove('hidden');
+                drawer.classList.remove('translate-x-full');
+            } else {
+                backdrop.classList.add('hidden');
+                drawer.classList.add('translate-x-full');
+            }
+        }
+
+        // Event Listeners
+        document.getElementById('create-room-btn').addEventListener('click', createRoom);
+        document.getElementById('join-room-btn').addEventListener('click', joinRoom);
+        document.getElementById('join-code-input').addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') joinRoom();
+        });
+        document.getElementById('copy-room-btn').addEventListener('click', () => {
+            if (currentRoomCode) copyToClipboard(currentRoomCode);
+        });
+        document.getElementById('leave-room-btn').addEventListener('click', leaveRoom);
+
+        document.getElementById('submit-question-btn').addEventListener('click', submitQuestion);
+        document.getElementById('question-input').addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') submitQuestion();
+        });
+
+        document.querySelectorAll('.idea-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                document.getElementById('question-input').value = chip.innerText;
+                document.getElementById('question-input').focus();
+            });
+        });
+
+        document.getElementById('start-voting-btn').addEventListener('click', startRandomRound);
+        document.getElementById('reveal-results-btn').addEventListener('click', revealResults);
+        document.getElementById('next-round-btn').addEventListener('click', startRandomRound);
+        document.getElementById('back-to-submit-btn').addEventListener('click', backToSubmit);
+
+        document.getElementById('open-history-btn').addEventListener('click', () => toggleDrawer(true));
+        document.getElementById('close-history-btn').addEventListener('click', () => toggleDrawer(false));
+        backdrop.addEventListener('click', () => toggleDrawer(false));
+
+        // Boot App
+        initAuth();
+    </script>
+</body>
+</html>
